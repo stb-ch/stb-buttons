@@ -25,7 +25,9 @@
   .btn:focus-visible { outline: 2px solid var(--bg); outline-offset: 1px; }
   .btn.outline { background: transparent; color: var(--bg); }
   .btn.outline:hover { background: var(--bg); color: var(--fg); filter: none; }
-  .btn.full { flex: 1 1 100%; }
+  .btn { text-align: center; }
+  .wrap.flex .btn.fill { flex: 1 1 0; min-width: fit-content; }
+  .wrap.colgrid .btn.fill { width: 100%; }
   .btn svg { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ---------- Builder mode ---------- */
@@ -60,7 +62,7 @@
 (function () {
   "use strict";
 
-  var DEFAULTS = { bg: "#c82126", fg: "#ffffff", style: "solid", size: "m", shape: "rounded", align: "left", width: "auto", iconpos: "left" };
+  var DEFAULTS = { bg: "#c82126", fg: "#ffffff", style: "solid", size: "m", shape: "rounded", align: "left", width: "auto", cols: "auto", iconpos: "left" };
 
   // Built-in line icons (drawn here, nothing loaded from elsewhere). Only these names are accepted.
   var ICONS = {
@@ -125,7 +127,7 @@
   function pick(v, allowed, fallback) { return Object.prototype.hasOwnProperty.call(allowed, v) ? v : fallback; }
 
   var PER = ["bg", "fg", "style", "size", "shape", "iconpos"];   // set on each button
-  var SHARED = ["align", "width"];                                // set once for the whole row
+  var SHARED = ["align", "width", "cols"];                        // set once for the whole embed
 
   function clean(k, v) {
     switch (k) {
@@ -135,7 +137,8 @@
       case "shape": return pick(v, SHAPES, DEFAULTS.shape);
       case "iconpos": return v === "right" ? "right" : "left";
       case "align": return pick(v, ALIGN, DEFAULTS.align);
-      case "width": return v === "full" ? "full" : "auto";
+      case "width": return (v === "fill" || v === "full") ? "fill" : "auto";
+      case "cols": return /^[1-6]$/.test(v || "") ? v : "auto";
     }
   }
   // A setting can be given once (applies to every button) or once per button, in button order.
@@ -144,20 +147,29 @@
     return clean(k, i < vals.length ? vals[i] : vals[0]);
   }
   function shared(params) {
-    return { align: clean("align", params.get("align")), width: clean("width", params.get("width")) };
+    var row = { align: clean("align", params.get("align")), width: clean("width", params.get("width")), cols: clean("cols", params.get("cols")) };
+    if (params.get("width") === "full" && !params.get("cols")) row.cols = "1";   // older links: full width = one per row
+    return row;
   }
 
   // Draw buttons into a container. Text is set with textContent, so nothing a link contains can run as code.
   function render(container, buttons, row) {
     container.innerHTML = "";
     var wrap = document.createElement("div");
-    wrap.className = "wrap";
-    wrap.style.justifyContent = ALIGN[row.align];
+    if (row.cols === "auto") {
+      wrap.className = "wrap flex";
+      wrap.style.justifyContent = ALIGN[row.align];
+    } else {
+      wrap.className = "wrap colgrid";
+      wrap.style.display = "grid";
+      wrap.style.gridTemplateColumns = "repeat(" + row.cols + ", minmax(0, 1fr))";
+      wrap.style.justifyItems = row.width === "fill" ? "stretch" : { left: "start", center: "center", right: "end" }[row.align];
+    }
     buttons.forEach(function (b) {
       var href = safeUrl(b.url);
       if (!b.text || !href) return;
       var a = document.createElement("a");
-      a.className = "btn" + (b.style === "outline" ? " outline" : "") + (row.width === "full" ? " full" : "");
+      a.className = "btn" + (b.style === "outline" ? " outline" : "") + (row.width === "fill" ? " fill" : "");
       a.style.setProperty("--bg", b.bg);
       a.style.setProperty("--fg", b.fg);
       a.style.setProperty("--size", SIZES[b.size][0]);
@@ -208,8 +220,9 @@
       '<div id="rows"></div>' +
       '<button class="small" id="add">+ Add another button</button>' +
       '<div class="grid">' +
-        '<div><label>Row position</label><select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></div>' +
-        '<div><label>Button width</label><select id="width"><option value="auto">Fit text</option><option value="full">Full width</option></select></div>' +
+        '<div><label>Buttons per row</label><select id="cols"><option value="auto">Automatic</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>' +
+        '<div><label>Button width</label><select id="width"><option value="auto">Fit text</option><option value="fill">Equal \u2013 fill the row</option></select></div>' +
+        '<div><label>Position <span style="font-weight:400;color:#888">(with Fit text)</span></label><select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></div>' +
       '</div>' +
       '<div style="margin-bottom:16px"><label>Description <span style="font-weight:400;color:#888">(not shown on the button – a note to help you tell buttons apart)</span></label>' +
       '<input id="note" maxlength="150" placeholder="e.g. Christmas page – rego button"></div>' +
