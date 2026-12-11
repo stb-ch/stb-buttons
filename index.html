@@ -12,7 +12,7 @@
   html, body { margin: 0; background: transparent; font-family: var(--font); }
 
   /* ---------- Button mode ---------- */
-  .wrap { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px; min-height: 100vh; align-items: center; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px; align-items: center; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .5em;
     text-decoration: none; font-weight: 600; line-height: 1.2; cursor: pointer;
@@ -22,7 +22,7 @@
   }
   .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
   .btn:active { transform: translateY(0); }
-  .btn:focus-visible { outline: 3px solid var(--bg); outline-offset: 3px; }
+  .btn:focus-visible { outline: 2px solid var(--bg); outline-offset: 1px; }
   .btn.outline { background: transparent; color: var(--bg); }
   .btn.outline:hover { background: var(--bg); color: var(--fg); filter: none; }
   .btn.full { flex: 1 1 100%; }
@@ -45,7 +45,6 @@
   button.small:hover { background: #eee; }
   button.small:disabled { opacity: .35; cursor: default; background: #f6f6f6; }
   .preview { border: 1px dashed #ccc; border-radius: 8px; padding: 8px; margin: 16px 0; background: #fafafa; }
-  .preview .wrap { min-height: 0; }
   .out { display: flex; gap: 8px; }
   .out input { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
   .hint { font-size: .85rem; color: #666; margin-top: 16px; line-height: 1.5; }
