@@ -32,7 +32,11 @@
   .builder { max-width: 760px; margin: 0 auto; padding: 24px 20px 48px; color: #222; background: #fff; min-height: 100vh; }
   .builder h1 { font-size: 1.4rem; margin: 0 0 4px; }
   .builder p.sub { margin: 0 0 20px; color: #666; }
-  .row { display: grid; grid-template-columns: 1fr 1.5fr .9fr auto; gap: 8px; margin-bottom: 8px; }
+  .row { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; margin-bottom: 8px; }
+  .card { border: 1px solid #e3e3e3; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; font-size: .9rem; }
+  .card-head button.small { padding: 4px 10px; font-size: .8rem; }
+  .grid.tight { margin: 4px 0 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
   label { display: block; font-size: .8rem; color: #555; margin-bottom: 4px; font-weight: 600; }
   input, select { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font: inherit; font-size: .95rem; }
@@ -119,38 +123,48 @@
   }
   function pick(v, allowed, fallback) { return Object.prototype.hasOwnProperty.call(allowed, v) ? v : fallback; }
 
-  function readOptions(params) {
-    return {
-      bg: safeColor(params.get("bg"), DEFAULTS.bg),
-      fg: safeColor(params.get("fg"), DEFAULTS.fg),
-      style: params.get("style") === "outline" ? "outline" : "solid",
-      size: pick(params.get("size"), SIZES, DEFAULTS.size),
-      shape: pick(params.get("shape"), SHAPES, DEFAULTS.shape),
-      align: pick(params.get("align"), ALIGN, DEFAULTS.align),
-      width: params.get("width") === "full" ? "full" : "auto",
-      iconpos: params.get("iconpos") === "right" ? "right" : "left"
-    };
+  var PER = ["bg", "fg", "style", "size", "shape", "iconpos"];   // set on each button
+  var SHARED = ["align", "width"];                                // set once for the whole row
+
+  function clean(k, v) {
+    switch (k) {
+      case "bg": case "fg": return safeColor(v, DEFAULTS[k]);
+      case "style": return v === "outline" ? "outline" : "solid";
+      case "size": return pick(v, SIZES, DEFAULTS.size);
+      case "shape": return pick(v, SHAPES, DEFAULTS.shape);
+      case "iconpos": return v === "right" ? "right" : "left";
+      case "align": return pick(v, ALIGN, DEFAULTS.align);
+      case "width": return v === "full" ? "full" : "auto";
+    }
+  }
+  // A setting can be given once (applies to every button) or once per button, in button order.
+  function perButton(params, k, i) {
+    var vals = params.getAll(k);
+    return clean(k, i < vals.length ? vals[i] : vals[0]);
+  }
+  function shared(params) {
+    return { align: clean("align", params.get("align")), width: clean("width", params.get("width")) };
   }
 
   // Draw buttons into a container. Text is set with textContent, so nothing a link contains can run as code.
-  function render(container, buttons, o) {
+  function render(container, buttons, row) {
     container.innerHTML = "";
     var wrap = document.createElement("div");
     wrap.className = "wrap";
-    wrap.style.justifyContent = ALIGN[o.align];
-    wrap.style.setProperty("--bg", o.bg);
-    wrap.style.setProperty("--fg", o.fg);
-    wrap.style.setProperty("--size", SIZES[o.size][0]);
-    wrap.style.setProperty("--pad", SIZES[o.size][1]);
-    wrap.style.setProperty("--radius", SHAPES[o.shape]);
+    wrap.style.justifyContent = ALIGN[row.align];
     buttons.forEach(function (b) {
       var href = safeUrl(b.url);
       if (!b.text || !href) return;
       var a = document.createElement("a");
-      a.className = "btn" + (o.style === "outline" ? " outline" : "") + (o.width === "full" ? " full" : "");
+      a.className = "btn" + (b.style === "outline" ? " outline" : "") + (row.width === "full" ? " full" : "");
+      a.style.setProperty("--bg", b.bg);
+      a.style.setProperty("--fg", b.fg);
+      a.style.setProperty("--size", SIZES[b.size][0]);
+      a.style.setProperty("--pad", SIZES[b.size][1]);
+      a.style.setProperty("--radius", SHAPES[b.shape]);
       a.textContent = b.text;
       if (b.icon && Object.prototype.hasOwnProperty.call(ICONS, b.icon)) {
-        if (o.iconpos === "right") a.appendChild(iconEl(b.icon)); else a.prepend(iconEl(b.icon));
+        if (b.iconpos === "right") a.appendChild(iconEl(b.icon)); else a.prepend(iconEl(b.icon));
       }
       a.href = href;
       a.target = "_blank";              // Notion embeds can't navigate the parent page, so open a new tab
@@ -160,18 +174,29 @@
     container.appendChild(wrap);
   }
 
+  function readButtons(params) {
+    var texts = params.getAll("text"), urls = params.getAll("url"), icons = params.getAll("icon");
+    return texts.slice(0, 8).map(function (t, i) {
+      var b = { text: t.slice(0, 80), url: urls[i], icon: icons[i] };
+      PER.forEach(function (k) { b[k] = perButton(params, k, i); });
+      return b;
+    });
+  }
+
   var params = new URLSearchParams(location.search);
   var app = document.getElementById("app");
-  var texts = params.getAll("text"), urls = params.getAll("url"), icons = params.getAll("icon");
 
   // ---------- Button mode: the link has buttons in it ----------
-  if (texts.length) {
-    var list = texts.map(function (t, i) { return { text: t.slice(0, 80), url: urls[i], icon: icons[i] }; }).slice(0, 8);
-    render(app, list, readOptions(params));
+  if (params.getAll("text").length) {
+    render(app, readButtons(params), shared(params));
     return;
   }
 
   // ---------- Builder mode: no buttons in the link ----------
+  var iconOptions = '<option value="">No icon</option>' + Object.keys(ICONS).map(function (k) {
+    return '<option value="' + k + '">' + ICONS[k].label + '</option>';
+  }).join("");
+
   app.innerHTML =
     '<div class="builder">' +
       '<h1>Button maker</h1>' +
@@ -179,14 +204,8 @@
       '<div id="rows"></div>' +
       '<button class="small" id="add">+ Add another button</button>' +
       '<div class="grid">' +
-        '<div><label>Button colour</label><div class="pick"><span class="sw" id="bg-sw"></span><select id="bg">' + paletteOptions() + '</select></div></div>' +
-        '<div><label>Text colour</label><div class="pick"><span class="sw" id="fg-sw"></span><select id="fg">' + paletteOptions() + '</select></div></div>' +
-        '<div><label>Style</label><select id="style"><option value="solid">Solid</option><option value="outline">Outline</option></select></div>' +
-        '<div><label>Size</label><select id="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></div>' +
-        '<div><label>Shape</label><select id="shape"><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></div>' +
-        '<div><label>Position</label><select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></div>' +
-        '<div><label>Width</label><select id="width"><option value="auto">Fit text</option><option value="full">Full width</option></select></div>' +
-        '<div><label>Icon position</label><select id="iconpos"><option value="left">Before text</option><option value="right">After text</option></select></div>' +
+        '<div><label>Row position</label><select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></div>' +
+        '<div><label>Button width</label><select id="width"><option value="auto">Fit text</option><option value="full">Full width</option></select></div>' +
       '</div>' +
       '<div style="margin-bottom:16px"><label>Description <span style="font-weight:400;color:#888">(not shown on the button – a note to help you tell buttons apart)</span></label>' +
       '<input id="note" maxlength="150" placeholder="e.g. Christmas page – rego button"></div>' +
@@ -199,48 +218,80 @@
 
   var rows = document.getElementById("rows");
   var $ = function (id) { return document.getElementById(id); };
-  var OPTS = ["bg", "fg", "style", "size", "shape", "align", "width", "iconpos"];
-  OPTS.forEach(function (k) { $(k).value = DEFAULTS[k]; });
-  var iconOptions = '<option value="">No icon</option>' + Object.keys(ICONS).map(function (k) {
-    return '<option value="' + k + '">' + ICONS[k].label + '</option>';
-  }).join("");
+  SHARED.forEach(function (k) { $(k).value = DEFAULTS[k]; });
+
+  function readRow(r) {
+    var b = { text: r.querySelector(".t").value.trim(), url: r.querySelector(".u").value.trim(), icon: r.querySelector(".i").value };
+    PER.forEach(function (k) { b[k] = r.querySelector("." + k).value; });
+    return b;
+  }
+  function setRowStyle(r, from) {
+    PER.forEach(function (k) { r.querySelector("." + k).value = from[k]; });
+  }
+  function numberRows() {
+    Array.prototype.forEach.call(rows.children, function (r, i) { r.querySelector(".num").textContent = "Button " + (i + 1); });
+  }
 
   function addRow(text, url) {
     if (rows.children.length >= 8) return;
+    var prev = rows.lastElementChild;
     var r = document.createElement("div");
-    r.className = "row";
+    r.className = "card";
     r.innerHTML =
-      '<div><label>Button text</label><input class="t" maxlength="80" placeholder="Register now"></div>' +
-      '<div><label>Link</label><input class="u" placeholder="https://…"><div class="err"></div></div>' +
-      '<div><label>Icon</label><select class="i">' + iconOptions + '</select></div>' +
-      '<div><label>&nbsp;</label><button class="small rm" title="Remove">✕</button></div>';
+      '<div class="card-head"><span class="num"></span>' +
+        '<span><button class="small all" title="Give every button this button’s colours and style">Use this style for all</button> ' +
+        '<button class="small rm" title="Remove this button">✕</button></span></div>' +
+      '<div class="row">' +
+        '<div><label>Button text</label><input class="t" maxlength="80" placeholder="Register now"></div>' +
+        '<div><label>Link</label><input class="u" placeholder="https://…"><div class="err"></div></div>' +
+      '</div>' +
+      '<div class="grid tight">' +
+        '<div><label>Icon</label><select class="i">' + iconOptions + '</select></div>' +
+        '<div><label>Button colour</label><div class="pick"><span class="sw sw-bg"></span><select class="bg">' + paletteOptions() + '</select></div></div>' +
+        '<div><label>Text colour</label><div class="pick"><span class="sw sw-fg"></span><select class="fg">' + paletteOptions() + '</select></div></div>' +
+        '<div><label>Style</label><select class="style"><option value="solid">Solid</option><option value="outline">Outline</option></select></div>' +
+        '<div><label>Size</label><select class="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></div>' +
+        '<div><label>Shape</label><select class="shape"><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></div>' +
+        '<div><label>Icon position</label><select class="iconpos"><option value="left">Before text</option><option value="right">After text</option></select></div>' +
+      '</div>';
     r.querySelector(".t").value = text || "";
     r.querySelector(".u").value = url || "";
-    r.querySelector(".rm").onclick = function () { if (rows.children.length > 1) { r.remove(); update(); } };
+    setRowStyle(r, prev ? readRow(prev) : DEFAULTS);      // new buttons start with the previous button's style
+    r.querySelector(".rm").onclick = function () { if (rows.children.length > 1) { r.remove(); numberRows(); update(); } };
+    r.querySelector(".all").onclick = function () {
+      var s = readRow(r);
+      Array.prototype.forEach.call(rows.children, function (o) { setRowStyle(o, s); });
+      update();
+    };
     rows.appendChild(r);
+    numberRows();
   }
 
   function update() {
     var buttons = [], p = new URLSearchParams();
     Array.prototype.forEach.call(rows.children, function (r) {
-      var t = r.querySelector(".t").value.trim(), u = r.querySelector(".u").value.trim();
-      var err = r.querySelector(".err");
-      err.textContent = (u && !safeUrl(u)) ? "That link doesn’t look right." : "";
-      var ic = r.querySelector(".i").value;
-      if (t && safeUrl(u)) { buttons.push({ text: t, url: u, icon: ic }); p.append("text", t); p.append("url", safeUrl(u)); }
+      r.querySelector(".sw-bg").style.background = r.querySelector(".bg").value;
+      r.querySelector(".sw-fg").style.background = r.querySelector(".fg").value;
+      var b = readRow(r);
+      r.querySelector(".err").textContent = (b.url && !safeUrl(b.url)) ? "That link doesn’t look right." : "";
+      if (b.text && safeUrl(b.url)) { b.url = safeUrl(b.url); buttons.push(b); p.append("text", b.text); p.append("url", b.url); }
     });
-    // Icons are listed in the same order as the buttons; left out entirely when no button has one.
+    // Icons are listed in button order; left out entirely when no button has one.
     if (buttons.some(function (b) { return b.icon; })) buttons.forEach(function (b) { p.append("icon", b.icon); });
-    var o = {};
-    $("bg-sw").style.background = $("bg").value;
-    $("fg-sw").style.background = $("fg").value;
-    OPTS.forEach(function (k) {
-      o[k] = $(k).value;
-      if (o[k] !== DEFAULTS[k]) p.set(k, k === "bg" || k === "fg" ? o[k].replace("#", "") : o[k]);
+    // Each style setting is written once if every button shares it (and left out if it's the default),
+    // otherwise once per button in button order.
+    PER.forEach(function (k) {
+      var enc = function (v) { return (k === "bg" || k === "fg") ? v.replace("#", "") : v; };
+      var vals = buttons.map(function (b) { return b[k]; });
+      if (!vals.length) return;
+      var same = vals.every(function (v) { return v === vals[0]; });
+      if (same) { if (vals[0] !== DEFAULTS[k]) p.set(k, enc(vals[0])); }
+      else vals.forEach(function (v) { p.append(k, enc(v)); });
     });
+    SHARED.forEach(function (k) { if ($(k).value !== DEFAULTS[k]) p.set(k, $(k).value); });
     var note = $("note").value.trim();
     if (note) p.set("note", note);   // never displayed; only there to help identify the button
-    render($("preview"), buttons, readOptions(p));
+    render($("preview"), readButtons(p), shared(p));
     $("out").value = buttons.length ? location.origin + location.pathname + "?" + p.toString() : "";
   }
 
