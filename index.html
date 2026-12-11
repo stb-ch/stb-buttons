@@ -184,6 +184,15 @@
       a.href = href;
       if (b.open === "same") {
         a.target = "_top";              // load in the Notion page itself, e.g. to jump to a heading (#block link)
+        // Notion only scrolls to a #block on a full page load, and changing just the # doesn't reload.
+        // So add a throwaway ?jump= value at click time to force a fresh load (Notion drops it again).
+        if (href.indexOf("#") > 0 && /^https?:/i.test(href)) {
+          a.addEventListener("click", function () {
+            var u = new URL(href);
+            u.searchParams.set("jump", Date.now().toString(36));
+            a.href = u.href;
+          });
+        }
       } else {
         a.target = "_blank";
         a.rel = "noopener noreferrer";
