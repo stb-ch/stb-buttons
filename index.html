@@ -36,7 +36,6 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
   label { display: block; font-size: .8rem; color: #555; margin-bottom: 4px; font-weight: 600; }
   input, select { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font: inherit; font-size: .95rem; }
-  input[type=color] { padding: 2px; height: 38px; }
   button.small { padding: 8px 12px; border: 1px solid #ccc; background: #f6f6f6; border-radius: 6px; cursor: pointer; font: inherit; }
   button.small:hover { background: #eee; }
   .preview { border: 1px dashed #ccc; border-radius: 8px; padding: 8px; margin: 16px 0; background: #fafafa; }
@@ -45,6 +44,8 @@
   .out input { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
   .hint { font-size: .85rem; color: #666; margin-top: 16px; line-height: 1.5; }
   .err { color: #b00020; font-size: .8rem; }
+  .pick { display: flex; align-items: center; gap: 6px; }
+  .sw { width: 26px; height: 26px; flex: none; border-radius: 6px; border: 1px solid #ccc; }
   @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -54,7 +55,7 @@
 (function () {
   "use strict";
 
-  var DEFAULTS = { bg: "#c8102e", fg: "#ffffff", style: "solid", size: "m", shape: "rounded", align: "left", width: "auto", iconpos: "left" };
+  var DEFAULTS = { bg: "#c82126", fg: "#ffffff", style: "solid", size: "m", shape: "rounded", align: "left", width: "auto", iconpos: "left" };
 
   // Built-in line icons (drawn here, nothing loaded from elsewhere). Only these names are accepted.
   var ICONS = {
@@ -77,6 +78,20 @@
     download: { label: "Download",         svg: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>' },
     info:     { label: "Info",             svg: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>' }
   };
+  // St Barnabas colours, from the Comms Team Style Guide in Notion.
+  var PALETTE = [
+    ["St Barnabas brand", [["#c82126", "St Barnabas Red"], ["#ffffff", "White"], ["#666666", "Mid Grey"], ["#1b1b1b", "Black Grey"], ["#000000", "Black"]]],
+    ["Congregations (internal use)", [["#ffb357", "FF815 Orange"], ["#5da8ff", "FF1030 Blue"], ["#69c779", "FF6pm Green"], ["#a98bff", "BP10am Purple"]]],
+    ["Ministries", [["#66d9f8", "Men\u2019s Ministry Blue"], ["#faa2b8", "Women\u2019s Ministry Pink"]]]
+  ];
+  function paletteOptions() {
+    return PALETTE.map(function (g) {
+      return '<optgroup label="' + g[0] + '">' + g[1].map(function (c) {
+        return '<option value="' + c[0] + '">' + c[1] + '</option>';
+      }).join("") + '</optgroup>';
+    }).join("");
+  }
+
   function iconEl(name) {
     var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     s.setAttribute("viewBox", "0 0 24 24");
@@ -164,8 +179,8 @@
       '<div id="rows"></div>' +
       '<button class="small" id="add">+ Add another button</button>' +
       '<div class="grid">' +
-        '<div><label>Button colour</label><input type="color" id="bg"></div>' +
-        '<div><label>Text colour</label><input type="color" id="fg"></div>' +
+        '<div><label>Button colour</label><div class="pick"><span class="sw" id="bg-sw"></span><select id="bg">' + paletteOptions() + '</select></div></div>' +
+        '<div><label>Text colour</label><div class="pick"><span class="sw" id="fg-sw"></span><select id="fg">' + paletteOptions() + '</select></div></div>' +
         '<div><label>Style</label><select id="style"><option value="solid">Solid</option><option value="outline">Outline</option></select></div>' +
         '<div><label>Size</label><select id="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></div>' +
         '<div><label>Shape</label><select id="shape"><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></div>' +
@@ -217,6 +232,8 @@
     // Icons are listed in the same order as the buttons; left out entirely when no button has one.
     if (buttons.some(function (b) { return b.icon; })) buttons.forEach(function (b) { p.append("icon", b.icon); });
     var o = {};
+    $("bg-sw").style.background = $("bg").value;
+    $("fg-sw").style.background = $("fg").value;
     OPTS.forEach(function (k) {
       o[k] = $(k).value;
       if (o[k] !== DEFAULTS[k]) p.set(k, k === "bg" || k === "fg" ? o[k].replace("#", "") : o[k]);
