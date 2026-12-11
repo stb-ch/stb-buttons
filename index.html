@@ -36,6 +36,7 @@
   .card { border: 1px solid #e3e3e3; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
   .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; font-size: .9rem; }
   .card-head button.small { padding: 4px 10px; font-size: .8rem; }
+  .load { background: #f7f7f7; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
   .grid.tight { margin: 4px 0 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
   label { display: block; font-size: .8rem; color: #555; margin-bottom: 4px; font-weight: 600; }
@@ -201,6 +202,9 @@
     '<div class="builder">' +
       '<h1>Button maker</h1>' +
       '<p class="sub">Make a button (or a row of up to 8), then copy the link and paste it into Notion with /embed.</p>' +
+      '<div class="load"><label>Edit an existing button <span style="font-weight:400;color:#888">\u2013 paste its embed link from Notion</span></label>' +
+      '<div class="out"><input id="load" placeholder="https://stb-ch.github.io/stb-buttons/?text=\u2026"><button class="small" id="loadBtn">Load</button></div>' +
+      '<div class="err" id="loadErr"></div></div>' +
       '<div id="rows"></div>' +
       '<button class="small" id="add">+ Add another button</button>' +
       '<div class="grid">' +
@@ -225,8 +229,18 @@
     PER.forEach(function (k) { b[k] = r.querySelector("." + k).value; });
     return b;
   }
+  // If a colour isn't in the St Barnabas list (e.g. from an older button), add it so it isn't lost.
+  function ensureOption(sel, v) {
+    if (Array.prototype.some.call(sel.options, function (o) { return o.value === v; })) return;
+    var o = document.createElement("option"); o.value = v; o.textContent = "Custom " + v.toUpperCase();
+    sel.appendChild(o);
+  }
   function setRowStyle(r, from) {
-    PER.forEach(function (k) { r.querySelector("." + k).value = from[k]; });
+    PER.forEach(function (k) {
+      var sel = r.querySelector("." + k);
+      if (k === "bg" || k === "fg") ensureOption(sel, from[k]);
+      sel.value = from[k];
+    });
   }
   function numberRows() {
     Array.prototype.forEach.call(rows.children, function (r, i) { r.querySelector(".num").textContent = "Button " + (i + 1); });
@@ -294,6 +308,33 @@
     render($("preview"), readButtons(p), shared(p));
     $("out").value = buttons.length ? location.origin + location.pathname + "?" + p.toString() : "";
   }
+
+  // Fill the form from an existing embed link so it can be edited.
+  function loadLink(str) {
+    $("loadErr").textContent = "";
+    str = String(str || "").trim();
+    if (!str) return;
+    var q;
+    try { q = new URL(str, location.href).searchParams; } catch (e) { q = null; }
+    var buttons = q ? readButtons(q) : [];
+    if (!buttons.length) { $("loadErr").textContent = "That doesn\u2019t look like a button link. Copy it from the embed in Notion and try again."; return; }
+    rows.innerHTML = "";
+    buttons.forEach(function (b) {
+      addRow(b.text, b.url);
+      var r = rows.lastElementChild;
+      r.querySelector(".i").value = (b.icon && Object.prototype.hasOwnProperty.call(ICONS, b.icon)) ? b.icon : "";
+      setRowStyle(r, b);
+    });
+    var row = shared(q);
+    SHARED.forEach(function (k) { $(k).value = row[k]; });
+    $("note").value = (q.get("note") || "").slice(0, 150);
+    $("load").value = "";
+    update();
+    $("out").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  $("loadBtn").onclick = function () { loadLink($("load").value); };
+  $("load").addEventListener("paste", function () { setTimeout(function () { loadLink($("load").value); }, 0); });
+  $("load").addEventListener("keydown", function (e) { if (e.key === "Enter") loadLink($("load").value); });
 
   addRow("Register now", "");
   $("add").onclick = function () { addRow(); update(); };
