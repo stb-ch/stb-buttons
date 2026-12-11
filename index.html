@@ -138,11 +138,13 @@
         '<div><label>Position</label><select id="align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></div>' +
         '<div><label>Width</label><select id="width"><option value="auto">Fit text</option><option value="full">Full width</option></select></div>' +
       '</div>' +
+      '<div style="margin-bottom:16px"><label>Description <span style="font-weight:400;color:#888">(not shown on the button – a note to help you tell buttons apart)</span></label>' +
+      '<input id="note" maxlength="150" placeholder="e.g. Christmas page – rego button"></div>' +
       '<label>Preview</label><div class="preview" id="preview"></div>' +
       '<label>Embed link</label>' +
       '<div class="out"><input id="out" readonly><button class="small" id="copy">Copy</button></div>' +
       '<p class="hint">In Notion: type <b>/embed</b>, paste the link, then drag the block’s bottom edge so it’s just taller than the button. ' +
-      'The button opens its link in a new tab. Anyone can read a button’s text and link from its embed link, so only use these for public pages.</p>' +
+      'The button opens its link in a new tab. Anyone can read a button’s text, link and description from its embed link, so only use these for public pages.</p>' +
     '</div>';
 
   var rows = document.getElementById("rows");
@@ -176,6 +178,8 @@
       o[k] = $(k).value;
       if (o[k] !== DEFAULTS[k]) p.set(k, k === "bg" || k === "fg" ? o[k].replace("#", "") : o[k]);
     });
+    var note = $("note").value.trim();
+    if (note) p.set("note", note);   // never displayed; only there to help identify the button
     render($("preview"), buttons, readOptions(p));
     $("out").value = buttons.length ? location.origin + location.pathname + "?" + p.toString() : "";
   }
