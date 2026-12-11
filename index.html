@@ -43,6 +43,7 @@
   input, select { width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font: inherit; font-size: .95rem; }
   button.small { padding: 8px 12px; border: 1px solid #ccc; background: #f6f6f6; border-radius: 6px; cursor: pointer; font: inherit; }
   button.small:hover { background: #eee; }
+  button.small:disabled { opacity: .35; cursor: default; background: #f6f6f6; }
   .preview { border: 1px dashed #ccc; border-radius: 8px; padding: 8px; margin: 16px 0; background: #fafafa; }
   .preview .wrap { min-height: 0; }
   .out { display: flex; gap: 8px; }
@@ -243,7 +244,12 @@
     });
   }
   function numberRows() {
-    Array.prototype.forEach.call(rows.children, function (r, i) { r.querySelector(".num").textContent = "Button " + (i + 1); });
+    var n = rows.children.length;
+    Array.prototype.forEach.call(rows.children, function (r, i) {
+      r.querySelector(".num").textContent = "Button " + (i + 1);
+      r.querySelector(".up").disabled = i === 0;
+      r.querySelector(".down").disabled = i === n - 1;
+    });
   }
 
   function addRow(text, url) {
@@ -253,7 +259,9 @@
     r.className = "card";
     r.innerHTML =
       '<div class="card-head"><span class="num"></span>' +
-        '<span><button class="small all" title="Give every button this button’s colours and style">Use this style for all</button> ' +
+        '<span><button class="small up" title="Move this button left / earlier">\u2191</button> ' +
+        '<button class="small down" title="Move this button right / later">\u2193</button> ' +
+        '<button class="small all" title="Give every button this button’s colours and style">Use this style for all</button> ' +
         '<button class="small rm" title="Remove this button">✕</button></span></div>' +
       '<div class="row">' +
         '<div><label>Button text</label><input class="t" maxlength="80" placeholder="Register now"></div>' +
@@ -272,6 +280,12 @@
     r.querySelector(".u").value = url || "";
     setRowStyle(r, prev ? readRow(prev) : DEFAULTS);      // new buttons start with the previous button's style
     r.querySelector(".rm").onclick = function () { if (rows.children.length > 1) { r.remove(); numberRows(); update(); } };
+    r.querySelector(".up").onclick = function () {
+      if (r.previousElementSibling) { rows.insertBefore(r, r.previousElementSibling); numberRows(); update(); }
+    };
+    r.querySelector(".down").onclick = function () {
+      if (r.nextElementSibling) { rows.insertBefore(r.nextElementSibling, r); numberRows(); update(); }
+    };
     r.querySelector(".all").onclick = function () {
       var s = readRow(r);
       Array.prototype.forEach.call(rows.children, function (o) { setRowStyle(o, s); });
