@@ -62,7 +62,7 @@
 (function () {
   "use strict";
 
-  var DEFAULTS = { bg: "#c82126", fg: "#ffffff", style: "solid", size: "m", shape: "rounded", align: "left", width: "auto", cols: "auto", iconpos: "left" };
+  var DEFAULTS = { bg: "#c82126", fg: "#ffffff", style: "solid", size: "m", shape: "rounded", align: "left", width: "auto", cols: "auto", iconpos: "left", open: "new" };
 
   // Built-in line icons (drawn here, nothing loaded from elsewhere). Only these names are accepted.
   var ICONS = {
@@ -114,6 +114,7 @@
   function safeUrl(u) {
     if (!u) return null;
     u = String(u).trim();
+    if (u.charAt(0) === "#") return null;     // a bare #id can't work from inside an embed - needs the full page link
     if (/^(mailto:|tel:)/i.test(u)) return u;
     if (!/^https?:\/\//i.test(u)) u = "https://" + u;
     try { var p = new URL(u); return (p.protocol === "https:" || p.protocol === "http:") ? p.href : null; }
@@ -126,7 +127,7 @@
   }
   function pick(v, allowed, fallback) { return Object.prototype.hasOwnProperty.call(allowed, v) ? v : fallback; }
 
-  var PER = ["bg", "fg", "style", "size", "shape", "iconpos"];   // set on each button
+  var PER = ["bg", "fg", "style", "size", "shape", "iconpos", "open"];   // set on each button
   var SHARED = ["align", "width", "cols"];                        // set once for the whole embed
 
   function clean(k, v) {
@@ -136,6 +137,7 @@
       case "size": return pick(v, SIZES, DEFAULTS.size);
       case "shape": return pick(v, SHAPES, DEFAULTS.shape);
       case "iconpos": return v === "right" ? "right" : "left";
+      case "open": return v === "same" ? "same" : "new";
       case "align": return pick(v, ALIGN, DEFAULTS.align);
       case "width": return (v === "fill" || v === "full") ? "fill" : "auto";
       case "cols": return /^[1-6]$/.test(v || "") ? v : "auto";
@@ -180,8 +182,12 @@
         if (b.iconpos === "right") a.appendChild(iconEl(b.icon)); else a.prepend(iconEl(b.icon));
       }
       a.href = href;
-      a.target = "_blank";              // Notion embeds can't navigate the parent page, so open a new tab
-      a.rel = "noopener noreferrer";
+      if (b.open === "same") {
+        a.target = "_top";              // load in the Notion page itself, e.g. to jump to a heading (#block link)
+      } else {
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+      }
       wrap.appendChild(a);
     });
     container.appendChild(wrap);
@@ -230,7 +236,7 @@
       '<label>Embed link</label>' +
       '<div class="out"><input id="out" readonly><button class="small" id="copy">Copy</button></div>' +
       '<p class="hint">In Notion: type <b>/embed</b>, paste the link, then drag the block’s bottom edge so it’s just taller than the button. ' +
-      'The button opens its link in a new tab. Anyone can read a button’s text, link and description from its embed link, so only use these for public pages.</p>' +
+      'To jump to a heading on a page, use Notion\u2019s <b>Copy link to block</b> link and set <b>Opens in</b> to <b>Same tab</b>. Anyone can read a button’s text, link and description from its embed link, so only use these for public pages.</p>' +
     '</div>';
 
   var rows = document.getElementById("rows");
@@ -287,9 +293,15 @@
         '<div><label>Size</label><select class="size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></div>' +
         '<div><label>Shape</label><select class="shape"><option value="square">Square</option><option value="rounded">Rounded</option><option value="pill">Pill</option></select></div>' +
         '<div><label>Icon position</label><select class="iconpos"><option value="left">Before text</option><option value="right">After text</option></select></div>' +
+        '<div><label>Opens in</label><select class="open"><option value="new">New tab</option><option value="same">Same tab</option></select></div>' +
       '</div>';
     r.querySelector(".t").value = text || "";
     r.querySelector(".u").value = url || "";
+    // A link to a spot on a page (…#block) usually wants to jump in the same tab.
+    r.querySelector(".u").addEventListener("change", function () {
+      var v = this.value.trim();
+      if (/^[^#\s]+\.[^#\s]+#./.test(v.replace(/^https?:\/\//i, ""))) { r.querySelector(".open").value = "same"; update(); }
+    });
     setRowStyle(r, prev ? readRow(prev) : DEFAULTS);      // new buttons start with the previous button's style
     r.querySelector(".rm").onclick = function () { if (rows.children.length > 1) { r.remove(); numberRows(); update(); } };
     r.querySelector(".up").onclick = function () {
@@ -313,7 +325,9 @@
       r.querySelector(".sw-bg").style.background = r.querySelector(".bg").value;
       r.querySelector(".sw-fg").style.background = r.querySelector(".fg").value;
       var b = readRow(r);
-      r.querySelector(".err").textContent = (b.url && !safeUrl(b.url)) ? "That link doesn’t look right." : "";
+      r.querySelector(".err").textContent = /^#/.test(b.url)
+        ? "Paste the full link to the spot instead: in Notion, hover the heading, click \u22ee\u22ee and choose Copy link to block."
+        : (b.url && !safeUrl(b.url)) ? "That link doesn\u2019t look right." : "";
       if (b.text && safeUrl(b.url)) { b.url = safeUrl(b.url); buttons.push(b); p.append("text", b.text); p.append("url", b.url); }
     });
     // Icons are listed in button order; left out entirely when no button has one.
